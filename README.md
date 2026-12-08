@@ -74,8 +74,15 @@ annotation. No real study data is used or committed.
 
 ## Status
 
-Verified against synthetic fixtures and one live model call. **Not yet run
-against a real study.** See *Known limitations* in
+In development. Run on three public studies with different CRF layouts: an
+openly licensed CDISC ODM test trial (13 pages), a GSK Phase I study (51 pages)
+and an academic oncology trial (one 226-field form). Every field in all three
+was read and given a proposed mapping, and every draft passed the FDA PDF
+checks. On the test trial, with the author's SDTM annotations removed from the
+input first, 35 of the 42 annotated fields matched the author's SDTM domain
+and variable. Method and results: <https://vajrra.ai/proof.html>.
+
+Proposed mappings still need review. See *Known limitations* in
 [`optimized_crf/CHANGELOG.md`](optimized_crf/CHANGELOG.md) before relying on it
 for a submission deliverable.
 

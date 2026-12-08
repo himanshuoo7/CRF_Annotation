@@ -78,8 +78,10 @@ those data were not submitted. That document is outside this tool.
 
 ### Known limitations
 
-- **Not yet run against a real study.** Verified against synthetic fixtures and
-  one live model call.
+- **Run on three public studies only, none of them a sponsor's production
+  study.** On the one with a published answer key, 35 of 42 annotated fields
+  matched the author's SDTM domain and variable, so every proposed mapping
+  still needs review. Results: <https://vajrra.ai/proof.html>.
 - The Reviewer's Guide and define.xml page linkage are out of scope.
 - Bookmark structure and Inherit Zoom follow the FDA eCTD PDF specification,
   which is referenced from SDTCG footnote 51 but was not read directly when
