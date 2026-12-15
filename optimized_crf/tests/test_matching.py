@@ -53,6 +53,25 @@ def test_header_binder_works_without_any_banner_prefix():
     assert set(bound["FORM_OID"]) == {"AE_FORM"}
 
 
+def test_contents_page_is_not_taken_for_the_first_form_it_lists():
+    design = build(
+        "test",
+        forms=[Form(oid=oid, label=label, order=i) for i, (oid, label) in
+               enumerate([("AE", "Adverse Events"), ("DM", "Demographics"), ("DD", "Death")])],
+        fields=[Field(oid="AESDTH", form_oid="AE", label="Death")],
+    )
+    items = _items([
+        (1, "Table of Contents", 60, 760, 200, 772),
+        (1, "Adverse Events", 60, 740, 200, 752),
+        (1, "Death", 60, 600, 200, 612),
+        (1, "Demographics", 60, 100, 200, 112),
+        (2, "Adverse Events", 60, 740, 200, 752),
+        (2, "Death", 60, 100, 200, 112),
+    ])
+    bound = bind_forms(items, design, HeaderNameBinder())
+    assert list(bound["FORM_OID"]) == ["", "", "", "", "AE", "AE"]
+
+
 def test_auto_binder_picks_whichever_strategy_binds_more():
     """No 'Form:' prefix anywhere — the header strategy has to win."""
     items = _items([

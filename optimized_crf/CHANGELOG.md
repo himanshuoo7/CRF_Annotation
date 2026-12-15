@@ -9,6 +9,8 @@
   bookmarked last under "Running Records".
 - A scheduled form with no page in the PDF is logged and gets no bookmark; it
   used to get one pointing at page 1.
+- A contents page or visit matrix in the blank CRF is no longer taken for the
+  first form it lists, which annotated it and sent that form's bookmarks there.
 
 ## 1.0.0
 

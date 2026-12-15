@@ -25,6 +25,7 @@ logger = get_logger()
 BINDING_COLUMNS = ["FORM_OID", "FORM_LABEL"]
 _HEADER_BAND = 0.22   # fraction of page height treated as the header zone
 _CARRY_EVIDENCE = 2   # field labels a page must share with the form it inherits
+_INDEX_FORMS = 3      # a page naming this many forms lists them; it is not one of them
 
 
 # "1.1 ", "2. ", "3) ", "Q4 " - question numbering a CRF prints and an EDC
@@ -100,7 +101,11 @@ class HeaderNameBinder:
         candidate = candidate.where(candidate.astype(bool))
         # One form per page: take the first header hit, apply it to the page.
         per_page = candidate.groupby(items["PAGE_NO"]).transform("first")
-        return per_page.fillna("")
+        # A page naming several forms is a contents page or a visit matrix,
+        # not the first form it lists.
+        named = items["ITM_TEXT"].map(lambda text: lookup.get(normalise(text)))
+        is_index = named.groupby(items["PAGE_NO"]).transform("nunique") >= _INDEX_FORMS
+        return per_page.mask(is_index).fillna("")
 
 
 @dataclass
