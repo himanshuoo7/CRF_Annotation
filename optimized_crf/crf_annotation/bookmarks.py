@@ -1,4 +1,9 @@
-"""PDF outline: Study > Domains > domain > forms, and Study > Visits > visit > forms.
+"""PDF outline: Visits > visit > forms, and Forms > form > visits.
+
+This is the dual bookmarking of the CDISC SDTM Metadata Submission Guidelines
+v2.0 (section 3.2): one tree by chronology, one by CRF form. The second tree
+was "Domains" in v1.0; v2.0 renamed it "Forms" because a form is not an SDTM
+domain. Forms that belong to no visit go last, under "Running Records".
 
 Everything is built from data already in memory. The old rerun handler read the
 same config workbook three times (once per bookmark section plus once for the
@@ -14,7 +19,6 @@ from pypdf.generic import Fit
 
 from .constants import (
     ANNOTATION_FORM,
-    ANNOTATION_HEADER,
     DEFAULT_PDF_AUTHOR,
     FORM_PREFIX,
     PDF_KEYWORDS,
@@ -22,6 +26,9 @@ from .constants import (
 from .logging_utils import get_logger
 
 logger = get_logger()
+
+# SDTM-MSG v2.0 section 3.2: pages independent of visits go last, under this name.
+RUNNING_RECORDS = "Running Records"
 
 
 def _collapse(writer: PdfWriter, bookmark) -> None:
@@ -65,27 +72,42 @@ def form_page_map(coordinates: pd.DataFrame) -> dict[str, int]:
     return {str(oid): max(0, int(page) - 1) for oid, page in first.items()}
 
 
-def _domain_sections(coordinates: pd.DataFrame) -> dict[str, dict[str, object]]:
-    """Domain title -> {page, forms:[(page, title)]} taken from header banners."""
-    headers = coordinates[
-        (coordinates["ANNOTATION_TYPE"] == ANNOTATION_HEADER)
-        & (coordinates["A_TEXT"].astype(str) != "")
-    ]
-    sections: dict[str, dict[str, object]] = {}
-    for _, row in headers.iterrows():
-        title = str(row["A_TEXT"]).strip()
-        page = max(0, int(row["PAGE_NO"]) - 1)
-        section = sections.setdefault(title, {"page": page, "forms": []})
-        section["page"] = min(int(section["page"]), page)
+def form_titles(coordinates: pd.DataFrame, visit_matrix: pd.DataFrame) -> dict[str, str]:
+    """Form OID -> the title a reader knows it by."""
+    titles: dict[str, str] = {}
+    for _, row in coordinates.iterrows():
+        oid, name = str(row.get("DS_OID") or ""), str(row.get("DS_NAME") or "").strip()
+        if oid and name:
+            titles.setdefault(oid, name)
+    if visit_matrix is not None and not visit_matrix.empty:
+        for oid, name in zip(visit_matrix["DS_OID"].astype(str), visit_matrix["FORM"].astype(str)):
+            titles.setdefault(oid, name)
+    return titles
 
-        form_title = str(row.get("DS_NAME") or "").strip()
-        if not form_title:
-            form_title = str(row.get("ITM_TEXT") or "").replace(FORM_PREFIX, "").strip()
-        if form_title:
-            forms = section["forms"]
-            if (page, form_title) not in forms:
-                forms.append((page, form_title))
-    return sections
+
+def form_visits(pages: dict[str, int], visit_matrix: pd.DataFrame) -> list[tuple[str, list[str]]]:
+    """(visit, its forms in CRF order), in visit order, then Running Records.
+
+    Only forms found in the PDF are listed: a bookmark for a form with no page
+    would have to point at the wrong one.
+    """
+    visits: list[tuple[str, list[str]]] = []
+    scheduled: set[str] = set()
+    if visit_matrix is not None and not visit_matrix.empty:
+        ordered = visit_matrix.sort_values("VISITNUM", kind="stable")
+        for visit_name, rows in ordered.groupby("VISIT", sort=False):
+            oids = [oid for oid in dict.fromkeys(rows["DS_OID"].astype(str)) if oid in pages]
+            scheduled.update(oids)
+            if oids:
+                visits.append((str(visit_name), sorted(oids, key=pages.__getitem__)))
+        missing = sorted(set(ordered["DS_OID"].astype(str)) - set(pages))
+        if missing:
+            logger.warning("No page found for %d scheduled form(s), so no bookmark: %s",
+                           len(missing), ", ".join(missing[:5]))
+        running = sorted((oid for oid in pages if oid not in scheduled), key=pages.__getitem__)
+        if running:
+            visits.append((RUNNING_RECORDS, running))
+    return visits
 
 
 def add_outline(
@@ -109,11 +131,11 @@ def add_outline(
         }
     )
 
-    study = _add(writer, study_name, 0)
-    _collapse(writer, study)
-
-    _add_domain_bookmarks(writer, study, coordinates)
-    _add_visit_bookmarks(writer, study, coordinates, visit_matrix)
+    pages = form_page_map(coordinates)
+    titles = form_titles(coordinates, visit_matrix)
+    visits = form_visits(pages, visit_matrix)
+    _add_visit_bookmarks(writer, pages, titles, visits)
+    _add_form_bookmarks(writer, pages, titles, visits)
 
     with open(output_pdf, "wb") as handle:
         writer.write(handle)
@@ -121,48 +143,32 @@ def add_outline(
     return Path(output_pdf)
 
 
-def _add_domain_bookmarks(writer: PdfWriter, study, coordinates: pd.DataFrame) -> None:
-    sections = _domain_sections(coordinates)
-    if not sections:
-        logger.info("No domain headers; skipping domain bookmarks")
-        return
-
-    parent = _add(writer, "Domains", 0, study)
-    _collapse(writer, parent)
-
-    for title in sorted(sections):
-        section = sections[title]
-        node = _add(writer, title, int(section["page"]), parent)
-        _collapse(writer, node)
-        for page, form_title in sorted(section["forms"]):
-            _add(writer, form_title, page, node)
-    logger.info("Added %d domain bookmark(s)", len(sections))
-
-
-def _add_visit_bookmarks(
-    writer: PdfWriter,
-    study,
-    coordinates: pd.DataFrame,
-    visit_matrix: pd.DataFrame,
-) -> None:
-    if visit_matrix is None or visit_matrix.empty:
+def _add_visit_bookmarks(writer: PdfWriter, pages, titles, visits) -> None:
+    """By chronology: each visit and the forms collected at it."""
+    if not visits:
         logger.info("No visit matrix; skipping visit bookmarks")
         return
-
-    pages = form_page_map(coordinates)
-    parent = _add(writer, "Visits", 0, study)
+    parent = _add(writer, "Visits", pages[visits[0][1][0]])
     _collapse(writer, parent)
-
-    ordered = visit_matrix.sort_values(["VISITNUM", "DS_OID"], kind="stable")
-    count = 0
-    for visit_name, forms in ordered.groupby("VISIT", sort=False):
-        form_ids = [str(oid) for oid in dict.fromkeys(forms["DS_OID"])]
-        first_page = next((pages[oid] for oid in form_ids if oid in pages), 0)
-        node = _add(writer, visit_name, first_page, parent)
+    for visit_name, oids in visits:
+        node = _add(writer, visit_name, pages[oids[0]], parent)
         _collapse(writer, node)
+        for oid in oids:
+            _add(writer, titles.get(oid, oid), pages[oid], node)
+    logger.info("Added %d visit bookmark(s)", len(visits))
 
-        titles = dict(zip(forms["DS_OID"].astype(str), forms["FORM"].astype(str)))
-        for oid in form_ids:
-            _add(writer, titles.get(oid, oid), pages.get(oid, 0), node)
-        count += 1
-    logger.info("Added %d visit bookmark(s)", count)
+
+def _add_form_bookmarks(writer: PdfWriter, pages, titles, visits) -> None:
+    """By form, alphabetically: each form and the visits it is collected at."""
+    if not pages:
+        logger.info("No forms found on the pages; skipping form bookmarks")
+        return
+    parent = _add(writer, "Forms", min(pages.values()))
+    _collapse(writer, parent)
+    for oid in sorted(pages, key=lambda o: (titles.get(o, o).casefold(), pages[o])):
+        node = _add(writer, titles.get(oid, oid), pages[oid], parent)
+        _collapse(writer, node)
+        for visit_name, oids in visits:
+            if oid in oids:
+                _add(writer, visit_name, pages[oid], node)
+    logger.info("Added %d form bookmark(s)", len(pages))

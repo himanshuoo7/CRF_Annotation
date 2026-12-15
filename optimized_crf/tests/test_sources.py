@@ -179,3 +179,21 @@ def test_odm_form_title_is_its_name_not_its_instructions(tmp_path):
 </ODM>""")
     labels = {form.oid: form.label for form in load_study_design([odm]).forms}
     assert labels == {"F.1": "Background Medications", "F.2": "Demographics"}
+
+
+def test_odm_common_event_forms_belong_to_no_visit(tmp_path):
+    """An event of Type "Common" is a log, not a visit: its forms are running records."""
+    odm = tmp_path / "common.xml"
+    odm.write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<ODM xmlns="http://www.cdisc.org/ns/odm/v1.3" ODMVersion="1.3.2">
+  <Study OID="S.1"><MetaDataVersion OID="MDV.1" Name="v1">
+    <StudyEventDef OID="SE.1" Name="Screening" Repeating="No" Type="Scheduled"><FormRef FormOID="F.DM" Mandatory="Yes"/></StudyEventDef>
+    <StudyEventDef OID="SE.2" Name="Logs" Repeating="Yes" Type="Common"><FormRef FormOID="F.AE" Mandatory="No"/></StudyEventDef>
+    <FormDef OID="F.DM" Name="Demographics"><ItemGroupRef ItemGroupOID="IG.1" Mandatory="Yes"/></FormDef>
+    <FormDef OID="F.AE" Name="Adverse Events"><ItemGroupRef ItemGroupOID="IG.1" Mandatory="Yes"/></FormDef>
+    <ItemGroupDef OID="IG.1" Name="G"><ItemRef ItemOID="I.1" Mandatory="No"/></ItemGroupDef>
+    <ItemDef OID="I.1" Name="X" DataType="text"><Question><TranslatedText>X?</TranslatedText></Question></ItemDef>
+  </MetaDataVersion></Study>
+</ODM>""")
+    frame = load_study_design([odm]).visit_frame
+    assert list(zip(frame["VISIT"], frame["DS_OID"])) == [("Screening", "F.DM")]

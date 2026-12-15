@@ -82,7 +82,7 @@ survives — that is the point of the workbook.
 | `layout.py` | Collision-free placement of annotation boxes |
 | `config_workbook.py` | Read/write the `aCRF_Config.xlsx` contract |
 | `annotate.py` | Draw the boxes onto the PDF |
-| `bookmarks.py` | Study → Domains/Visits → forms outline |
+| `bookmarks.py` | Dual bookmarks (SDTM-MSG v2.0): Visits → forms, Forms → visits |
 | `pipeline.py` | Orchestration; `annotate_crf` |
 
 ## Coordinates
