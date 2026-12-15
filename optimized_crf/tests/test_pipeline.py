@@ -13,6 +13,7 @@ from crf_annotation import (
     PipelineError,
     annotate_crf,
 )
+from crf_annotation.bookmarks import form_visits
 from crf_annotation.constants import OUTPUT_CONFIG_NAME, OUTPUT_PDF_NAME
 
 
@@ -31,21 +32,6 @@ def annotations(pdf_path) -> dict[int, list[str]]:
                         boxes.append(" ".join(w for w in words if w))
             found[index] = boxes
     return found
-
-
-def outline_titles(pdf_path) -> list[str]:
-    reader = PdfReader(str(pdf_path))
-    titles: list[str] = []
-
-    def walk(items):
-        for item in items:
-            if isinstance(item, list):
-                walk(item)
-            else:
-                titles.append(item.title)
-
-    walk(reader.outline)
-    return titles
 
 
 def test_first_run_produces_pdf_and_workbook(study):
@@ -79,13 +65,50 @@ def test_unmapped_variables_are_reported(study):
     assert set(unmapped["RSRC_VAR"]) == {"COMMENT"}
 
 
-def test_outline_covers_domains_and_visits(study):
+def outline_tree(pdf_path) -> dict:
+    """The bookmarks as nested {title: children}, in reading order."""
+    reader = PdfReader(str(pdf_path))
+
+    def build(items):
+        tree: dict = {}
+        last = None
+        for item in items:
+            if isinstance(item, list):
+                tree[last] = build(item)
+            else:
+                last = item.title
+                tree[last] = {}
+        return tree
+
+    return build(reader.outline)
+
+
+def test_outline_is_dual_by_visit_and_by_form(study):
+    """SDTM-MSG v2.0 section 3.2: by chronology, and by form with its visits."""
     annotate_crf(**study["job"])
-    titles = outline_titles(study["out"] / OUTPUT_PDF_NAME)
-    assert "STUDY123" in titles
-    assert "Domains" in titles and "Visits" in titles
-    assert "DM (Demographics)" in titles
-    assert "Screening" in titles and "Visit 1" in titles
+    tree = outline_tree(study["out"] / OUTPUT_PDF_NAME)
+    assert list(tree) == ["Visits", "Forms"]
+    assert tree["Visits"] == {
+        "Screening": {"Demographics": {}},
+        "Visit 1": {"Adverse Events": {}, "Notes": {}},
+    }
+    assert tree["Forms"] == {
+        "Adverse Events": {"Visit 1": {}},
+        "Demographics": {"Screening": {}},
+        "Notes": {"Visit 1": {}},
+    }
+    assert list(tree["Forms"]) == sorted(tree["Forms"])
+
+
+def test_forms_without_a_visit_are_running_records():
+    pages = {"DM": 0, "VS": 1, "AE": 2, "CM": 3}
+    matrix = pd.DataFrame(
+        [("VS", "V2", "Week 4", 2, "Vital Signs"), ("VS", "V1", "Screening", 1, "Vital Signs"),
+         ("DM", "V1", "Screening", 1, "Demographics"), ("GONE", "V1", "Screening", 1, "Not in the PDF")],
+        columns=["DS_OID", "FDR_OID", "VISIT", "VISITNUM", "FORM"])
+    assert form_visits(pages, matrix) == [
+        ("Screening", ["DM", "VS"]), ("Week 4", ["VS"]), ("Running Records", ["AE", "CM"])]
+    assert form_visits(pages, pd.DataFrame()) == []
 
 
 def test_rerun_reproduces_the_same_annotations(study):

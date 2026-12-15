@@ -252,6 +252,10 @@ class OdmXmlSource:
         for index, (oid, element) in enumerate(event_defs.items()):
             if not oid:
                 continue
+            # A "Common" event holds forms tied to no visit (an adverse event
+            # log); left without a visit, they are bookmarked as running records.
+            if element.get("Type", "").lower() == "common":
+                continue
             # The Name is the form's title ("Adverse Events"); a Description is
             # often its instructions ("Indicate whether ..."), which no page
             # header prints. Only a technical Name (DM_FORM) gives way to a

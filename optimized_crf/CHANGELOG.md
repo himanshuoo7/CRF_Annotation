@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Dual bookmarks follow the CDISC SDTM Metadata Submission Guidelines v2.0:
+  "Visits" (each visit with its forms, in CRF order) and "Forms" (each form
+  with its visits). The second tree was "Domains", the v1.0 arrangement.
+- Forms tied to no visit, including those in an ODM "Common" event, are
+  bookmarked last under "Running Records".
+- A scheduled form with no page in the PDF is logged and gets no bookmark; it
+  used to get one pointing at page 1.
+
 ## 1.0.0
 
 First release.

@@ -8,6 +8,11 @@ its bookmarks, and a reviewable configuration workbook.
 > built by [Vajrra](https://vajrra.ai): upload a blank CRF and your EDC export and get a draft aCRF in minutes.
 > [Request a free trial →](https://vajrra.ai/acrf.html)
 
+**Want to see an annotated CRF first?** [`examples/msg-v2-acrf/`](examples/msg-v2-acrf) has a small annotated CRF example
+(PDF) that follows the CDISC SDTM Metadata Submission Guidelines v2.0, its blank CRF, and a script that adds dual
+bookmarks to any aCRF from a CSV. Guides: [what an annotated CRF is](https://vajrra.ai/blog/annotated-crf.html) ·
+[dual bookmarking](https://vajrra.ai/blog/acrf-bookmarks.html).
+
 ## Layout
 
 | Path | What it is |
@@ -15,6 +20,7 @@ its bookmarks, and a reviewable configuration workbook.
 | **`optimized_crf/`** | The `crf-annotation` Python package — the working implementation |
 | **`skill/acrf/`** | A portable agent skill: `SKILL.md` plus review and diagnose scripts |
 | **`acrf-plugin/`** | Claude Code packaging around that skill |
+| **`examples/msg-v2-acrf/`** | Example annotated and blank CRF, and a dual-bookmark script |
 
 ## Quick start
 
