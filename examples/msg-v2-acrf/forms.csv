@@ -1,0 +1,9 @@
+form,page,Screening,Baseline,Week 4,Week 8
+Demographics,2,x,,,
+Medical History,3,x,,,
+Vital Signs,4,x,x,x,x
+12-Lead ECG,5,x,,,x
+Study Drug Administration,6,,x,x,
+End of Study,7,,,,x
+Adverse Events,8,,,,
+Concomitant Medications,9,,,,

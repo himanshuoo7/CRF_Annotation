@@ -29,3 +29,7 @@ ai_cache/
 # Internal working notes and reference material — kept locally, not published.
 /crf_annotation.py
 /optimized_crf/REVIEW.md
+
+# The published example is synthetic: no study data.
+!examples/msg-v2-acrf/*.pdf
+!examples/msg-v2-acrf/*.csv
